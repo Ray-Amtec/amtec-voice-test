@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guided Room Capture</title>
+<style>
+  :root{--bg:#0f151c;--card:rgba(20,28,38,.88);--ink:#eef3f8;--muted:#a9b6c5;--line:#3a4a5c;--brand:#4f86bd;--ok:#2f9a5e;--warn:#f0c040;--chip:rgba(255,255,255,.14);--paper:#f3f5f8;--paperInk:#16212e;--paperLine:#d3dbe4;color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+  button,.btn{font:inherit;border:0;border-radius:14px;padding:14px 16px;cursor:pointer;background:var(--chip);color:var(--ink);text-align:center;display:block}
+  .primary{background:var(--brand);color:#fff;font-weight:600}
+  .go{background:var(--ok);color:#fff;font-weight:600}
+  .rec{background:#c0392b;color:#fff;font-weight:700}
+  .hide{display:none!important}
+  .muted{color:var(--muted);font-size:13.5px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1;min-width:0}
+  /* start + summary screens */
+  .page{position:fixed;inset:0;overflow:auto;background:var(--paper);color:var(--paperInk);padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));z-index:20}
+  .page .muted{color:#5b6878}
+  .page h1{font-size:21px;margin:4px 0 10px;color:#1f3b5a}
+  .card{background:#fff;border:1px solid var(--paperLine);border-radius:12px;padding:14px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+  .page button{background:#e7ecf2;color:var(--paperInk)}
+  .page .primary{background:#1f3b5a;color:#fff}.page .go{background:#23794a;color:#fff}
+  select,input{font:inherit;padding:9px;border:1px solid var(--paperLine);border-radius:10px;background:#fff;color:var(--paperInk)}
+  /* capture screen */
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#1b2430}
+  #topbar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+  #roomTag{font-weight:700;font-size:18px;text-shadow:0 1px 3px #000}
+  #state{font-size:13px;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.5)}
+  #state.on{background:#c0392b}
+  #panel{position:fixed;left:0;right:0;bottom:0;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.82) 14%);display:flex;flex-direction:column;gap:8px}
+  #prompt{font-size:23px;font-weight:700;line-height:1.2;text-shadow:0 1px 4px #000}
+  #heard{font-size:14px;color:#dfe7ef;font-style:italic;min-height:19px;text-shadow:0 1px 3px #000}
+  #items{display:flex;flex-wrap:wrap;gap:6px}
+  .it{background:var(--chip);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:6px 11px;font-size:13.5px;cursor:pointer;user-select:none}
+  .it.done{background:var(--ok);border-color:var(--ok)}
+  .it.next{box-shadow:0 0 0 2px var(--warn) inset}
+  .it small{opacity:.85;margin-left:4px}
+  #level{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
+  #level>i{display:block;height:100%;width:0;background:#7ee0a1;transition:width .08s}
+  #shots{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:4px}
+  #shots img{width:52px;height:52px;object-fit:cover;border:2px solid #fff;border-radius:6px}
+  table{border-collapse:collapse;width:100%}
+  td{padding:5px 4px;vertical-align:top}
+  td:first-child{width:88px;color:#5b6878;font-size:13.5px}
+  .num{width:72px}
+  .flag{color:#9a6700;font-size:12.5px}
+  .out h4{margin:8px 0 2px;color:#1f3b5a}.out ul{margin:2px 0 6px;padding-left:20px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:4px}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+</style></head><body>
+
+<div class="page" id="startView">
+  <h1>Guided room capture</h1>
+  <div class="card">
+    <div>Press <b>Start</b> once, then walk the room and talk. It listens the whole time. The checklist ticks itself off a few seconds after you say each thing. Tap a chip to tick it by hand.</div>
+    <div class="muted"><b>Try:</b> "This is bedroom 2. It's 3.6 by 4.2 by 2.4. Carpet floor. Carpet's wet along the back wall. Removed all the skirting and cut the plaster at 300 all the way around. Two air movers and one dehu."</div>
+    <div class="row"><label for="lang"><b>Prompts in</b></label>
+      <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="vi">Tiếng Việt</option><option value="fil">Tagalog / Filipino</option><option value="es">Español</option></select></div>
+    <div class="muted">You can speak any language and it will write down what you said. The automatic ticks understand English only in this test.</div>
+  </div>
+  <button class="primary" id="go" style="width:100%">Start</button>
+  <div class="muted" id="startErr" style="margin-top:10px"></div>
+  <div class="muted" style="margin-top:10px">TEST only. Short sound clips are sent to be turned into text; nothing is saved to any job.</div>
+</div>
+
+<video id="cam" class="hide" autoplay playsinline muted></video>
+<div id="topbar" class="hide"><span id="roomTag">Room 1</span><span id="state">Starting…</span></div>
+<div id="shots" class="hide"></div>
+<div id="panel" class="hide">
+  <div id="prompt"></div>
+  <div id="heard"></div>
+  <div id="level"><i></i></div>
+  <div id="items"></div>
+  <div class="row">
+    <button class="grow" id="snap">📷 Photo</button>
+    <button class="grow" id="pause">⏸ Pause</button>
+    <button class="go grow" id="done">Room done ✓</button>
+  </div>
+</div>
+
+<div class="page hide" id="sumView">
+  <h1>Check and confirm</h1>
+  <div class="muted">This is what would go into the make safe sheet. Fix anything it got wrong, then add another room or finish.</div>
+  <div id="rooms"></div>
+  <div class="row"><button class="primary grow" id="another">+ Next room</button><button class="go grow" id="finish">Show the report lines</button></div>
+  <div class="card out hide" id="report"></div>
+</div>
+
+<script>
+// Understands what a technician says about one room and fills the room record.
+// English only for now (proof of concept). Works in the browser (window.VoiceParse) and in Node (tests).
+(function (root) {
+  const NUMWORDS = { zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
+    eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19, twenty:20 };
+
+  // "two point four" -> "2.4", "three" -> "3", "2,4" -> "2.4"
+  function normalise(text) {
+    let t = ' ' + text.toLowerCase().replace(/[’']/g, "'") + ' ';
+    t = t.replace(/(\d),(\d)/g, '$1.$2');
+    const w = Object.keys(NUMWORDS).join('|');
+    t = t.replace(new RegExp(`\\b(${w})\\s+point\\s+(${w})\\b`, 'g'), (_, a, b) => `${NUMWORDS[a]}.${NUMWORDS[b]}`);
+    t = t.replace(/\b(\d+)\s+point\s+(\d+)\b/g, '$1.$2');
+    t = t.replace(new RegExp(`\\b(${w})\\b`, 'g'), (m) => String(NUMWORDS[m]));
+    t = t.replace(/(\d)\s*(?:metres|meters|metre|meter|m)\b/g, '$1');
+    t = t.replace(/\b(\d+)\s+hundred\b/g, (_, a) => String(+a * 100));
+    t = t.replace(/\b1 thousand 2 hundred\b/g, '1200');
+    t = t.replace(/\bmm\b|millimetres|millimeters|mil\b/g, ' mm');
+    return t.replace(/\s+/g, ' ');
+  }
+
+  const ROOMS = ['master bedroom','bedroom','kitchen','bathroom','ensuite','laundry','hallway','hall','lounge room','lounge',
+    'living room','living area','dining room','dining','family room','rumpus room','rumpus','study','office','garage','toilet',
+    'wc','entry','foyer','meals area','walk in robe','robe','pantry','theatre room','sunroom'];
+  const COVERINGS = [['carpet and underlay','Carpet and underlay'],['vinyl planks','Vinyl planks'],['vinyl plank','Vinyl planks'],
+    ['floating floor','Floating floor'],['laminate','Laminate'],['carpet','Carpet'],['vinyl','Vinyl'],['lino','Vinyl / lino'],
+    ['tiles','Tiles'],['tiled','Tiles'],['tile','Tiles'],['hybrid','Hybrid flooring'],['hardwood','Hardwood'],['timber','Timber'],
+    ['floorboards','Timber floorboards'],['parquetry','Parquetry'],['bamboo','Bamboo'],['concrete','Concrete']];
+  const MATERIALS = [
+    { key:'skirting', label:'skirting', unit:'lm', re:/skirting/ },
+    { key:'plaster', label:'plasterboard', unit:'lm', re:/plaster|gyprock|drywall|wall linings?/ },
+    { key:'kick', label:'kick boards', unit:'lm', re:/kick ?boards?|kickers?/ },
+    { key:'arch', label:'architraves', unit:'lm', re:/architraves?/ },
+    { key:'cornice', label:'cornice', unit:'lm', re:/cornices?/ },
+    { key:'ceiling', label:'ceiling plasterboard', unit:'m²', re:/ceiling(?! height)/ },
+    { key:'insul', label:'insulation', unit:'m²', re:/insulation|batts/ },
+    { key:'floor', label:'floor covering', unit:'m²', re:/carpet|vinyl|floating floor|laminate|floorboards|flooring|tiles|hybrid/ },
+    { key:'underlay', label:'underlay', unit:'m²', re:/underlay/ },
+  ];
+  const EQUIP = [['air movers?|fans?|blowers?','Air movers'],['dehumidifiers?|dehus?|dehos?','Dehumidifiers'],
+    ['afds?|air scrubbers?|air filtration( devices?)?','Air filtration devices (AFD)'],['hydroxyl','Hydroxyl generator'],
+    ['ozone','Ozone generator'],['thermal foggers?|foggers?','Thermal fogger'],['boost bars?','Boost bars'],['drymatics?','Drymatic 2']];
+
+  function emptyRoom() {
+    return { name:null, L:null, W:null, H:null, covering:null, damage:[], removed:[], nothingRemoved:false, equipment:{}, noEquipment:false, heard:[] };
+  }
+
+  function parse(room, rawText) {
+    const t = normalise(rawText);
+    room.heard.push(rawText.trim());
+
+    // Room name
+    if (!room.name) {
+      for (const r of ROOMS) {
+        const m = t.match(new RegExp(`\\b(${r})(?:\\s+(\\d+))?\\b`));
+        if (m) { room.name = (m[1].replace(/\b\w/g, c => c.toUpperCase())) + (m[2] ? ' ' + m[2] : ''); break; }
+      }
+    }
+
+    // Size: "3.6 by 4.2 by 2.4", "3.6 x 4.2", "length 3.6 width 4.2 height 2.4"
+    const N = '(\\d+(?:\\.\\d+)?)';
+    let m = t.match(new RegExp(`${N}\\s*(?:by|x|times|\\*)\\s*${N}(?:\\s*(?:by|x|times|\\*)\\s*${N})?`));
+    if (m) { room.L = +m[1]; room.W = +m[2]; if (m[3]) room.H = +m[3]; }
+    const lm = t.match(new RegExp(`length (?:is |of )?${N}`)); if (lm) room.L = +lm[1];
+    const wm = t.match(new RegExp(`(?:width|wide) (?:is |of )?${N}`)); if (wm) room.W = +wm[1];
+    const hm = t.match(new RegExp(`(?:height|ceiling height|ceilings? (?:are|is)) (?:is |of |at )?${N}`)) || t.match(new RegExp(`${N} (?:high|ceilings?)\\b`));
+    if (hm && +hm[1] < 6) room.H = +hm[1];
+
+    // Floor covering (only when talking about the floor / covering, or a clear covering word without "removed")
+    if (!room.covering) {
+      for (const [k, label] of COVERINGS) { if (new RegExp(`\\b${k}\\b`).test(t)) { room.covering = label; break; } }
+    }
+
+    // Damage
+    if (/\b(wet|damp|soaked|saturated|damaged|damage|swollen|swelling|lifting|delaminat\w*|mould|mold|stain\w*|bubbling|sagging|leak\w*|water)\b/.test(t)
+        && !/\b(removed|pulled|took out|cut|lifted out|stripped)\b/.test(t)) {
+      room.damage.push(rawText.trim());
+    }
+
+    // Removed / invasive works
+    if (/\b(nothing (?:was )?removed|no invasive|didn't remove|did not remove|nothing taken out|no demo\w*)\b/.test(t)) {
+      room.nothingRemoved = true;
+    }
+    if (/\b(removed?|removing|pulled|pull|took out|take out|cut|cutting|lifted|lift|stripped|strip|disposed|dispose|kept|keep|stored|store|set aside)\b/.test(t)) {
+      // split into clauses so "removed skirting and cut plaster at 300" gives two items
+      const clauses = t.replace(/carpet and underlay/g, 'carpet+underlay').split(/,|\band\b|\bthen\b|\balso\b/)
+        .map(c => c.replace(/carpet\+underlay/g, 'carpet and underlay'));
+      let lastAction = 'Remove and dispose of';
+      for (const c of clauses) {
+        if (/\b(store|stored|keep|kept|set aside|reinstat\w*)\b/.test(c)) lastAction = 'Remove and store for reinstatement';
+        for (const mat of MATERIALS) {
+          if (!mat.re.test(c)) continue;
+          if (mat.key === 'floor' && /underlay/.test(c) && !/carpet|vinyl|floating|laminate|tiles/.test(c)) continue;
+          if (mat.key === 'ceiling' && /cut .*ceiling height/.test(c)) continue;
+          const item = { key: mat.key, label: mat.label, unit: mat.unit, mode: null, qty: null, height: null, action: lastAction };
+          if (mat.key === 'floor') {
+            const cov = COVERINGS.find(([k]) => new RegExp(`\\b${k}\\b`).test(c));
+            item.label = cov ? cov[1].toLowerCase() : (room.covering ? room.covering.toLowerCase() : 'floor covering');
+            if (/underlay/.test(c) && !/and underlay/.test(item.label)) item.label += ' and underlay';
+          }
+          if (/\b(all|whole|entire|every|full room|right around|all the way around)\b/.test(c)) item.mode = (item.unit === 'm²') ? 'whole' : 'all';
+          if (/\bhalf\b/.test(c)) item.mode = 'half';
+          const q = c.match(new RegExp(`${N}\\s*(?:lineal|linear|lm|square|m2|m²|sq)?\\s*(?:metres?|meters?|m)?\\s*(?:of\\s+)?(?:the\\s+)?${mat.re.source}`));
+          if (q && +q[1] < 200) { item.qty = +q[1]; item.mode = 'typed'; }
+          if (mat.key === 'plaster') {
+            if (/full height|floor to ceiling/.test(c)) item.height = 'full height';
+            else { const h = c.match(/(?:at|to|up to|height of)\s*(\d{3,4})\b/) || c.match(/\b(150|300|600|1200|1350)\b/); if (h) item.height = h[1] + ' mm'; }
+            if (/skirting height/.test(c)) item.height = 'skirting height';
+          }
+          if (!item.mode) item.mode = 'unsure';
+          // replace an earlier item for the same material + height rather than duplicating
+          const i = room.removed.findIndex(x => x.key === item.key && x.height === item.height && x.action === item.action);
+          if (i >= 0) room.removed[i] = item; else room.removed.push(item);
+          break;
+        }
+      }
+    }
+
+    // Equipment: "two air movers", "1 dehu"
+    if (/\b(no equipment|didn't install|did not install|nothing installed)\b/.test(t)) room.noEquipment = true;
+    for (const [re, label] of EQUIP) {
+      const em = t.match(new RegExp(`(\\d+)\\s+(?:x\\s+)?(?:${re})\\b`));
+      if (em) room.equipment[label] = +em[1];
+      else if (new RegExp(`\\b(?:an?|one)\\s+(?:${re})\\b`).test(t)) room.equipment[label] = 1;
+    }
+    return room;
+  }
+
+  function perimeter(r) { return (r.L && r.W) ? +(2 * (r.L + r.W)).toFixed(1) : null; }
+  function area(r) { return (r.L && r.W) ? +(r.L * r.W).toFixed(1) : null; }
+
+  function qtyFor(room, it) {
+    if (it.mode === 'typed') return it.qty;
+    if (it.unit === 'm²') return area(room);
+    const p = perimeter(room);
+    if (p == null) return null;
+    if (it.mode === 'half') return +(p / 2).toFixed(1);
+    return p; // all / unsure -> full perimeter (tech confirms)
+  }
+
+  function checklist(room) {
+    return {
+      name: !!room.name,
+      size: !!(room.L && room.W && room.H),
+      covering: !!room.covering,
+      damage: room.damage.length > 0,
+      removed: room.nothingRemoved || room.removed.length > 0,
+      equipment: room.noEquipment || Object.keys(room.equipment).length > 0,
+    };
+  }
+
+  const api = { emptyRoom, parse, normalise, perimeter, area, qtyFor, checklist };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VoiceParse = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+const STT='https://amtec.app.n8n.cloud/webhook/amtec-test-voice-room-7q4k-stt';
+const T={
+ en:{name:'Say the room name',size:'Length, width and height?',covering:"What's the floor covering?",damage:"What's damaged or wet, and where?",removed:'What did you remove? (or "nothing removed")',equipment:'What equipment is in here? (or "no equipment")',height:'And the ceiling height?',L:{name:'Room',size:'Size',covering:'Floor',damage:'Damage',removed:'Removed',equipment:'Equipment'},all:'All done here. Press Room done.'},
+ fr:{name:'Dites le nom de la pièce',size:'Longueur, largeur et hauteur ?',covering:'Quel est le revêtement de sol ?',damage:"Qu'est-ce qui est endommagé ou mouillé, et où ?",removed:"Qu'avez-vous retiré ? (ou « rien retiré »)",equipment:'Quel équipement est ici ? (ou « aucun équipement »)',height:'Et la hauteur sous plafond ?',L:{name:'Pièce',size:'Dimensions',covering:'Sol',damage:'Dégâts',removed:'Retiré',equipment:'Équipement'},all:'Pièce terminée. Appuyez sur Room done.'},
+ vi:{name:'Nói tên phòng',size:'Chiều dài, chiều rộng và chiều cao?',covering:'Sàn lát loại gì?',damage:'Chỗ nào bị hư hỏng hoặc bị ướt?',removed:"Bạn đã tháo dỡ những gì? (hoặc 'không tháo gì')",equipment:"Trong phòng có thiết bị gì? (hoặc 'không có thiết bị')",height:'Còn chiều cao trần?',L:{name:'Phòng',size:'Kích thước',covering:'Sàn',damage:'Hư hỏng',removed:'Đã tháo',equipment:'Thiết bị'},all:'Xong phòng này. Bấm Room done.'},
+ fil:{name:'Sabihin ang pangalan ng kuwarto',size:'Haba, lapad at taas?',covering:'Ano ang sahig?',damage:'Ano ang sira o basa, at saan?',removed:"Ano ang tinanggal mo? (o 'walang tinanggal')",equipment:"Anong equipment ang nandito? (o 'walang equipment')",height:'At ang taas ng kisame?',L:{name:'Kuwarto',size:'Sukat',covering:'Sahig',damage:'Sira',removed:'Tinanggal',equipment:'Equipment'},all:'Tapos na. Pindutin ang Room done.'},
+ es:{name:'Diga el nombre de la habitación',size:'¿Largo, ancho y alto?',covering:'¿Qué tipo de piso tiene?',damage:'¿Qué está dañado o mojado, y dónde?',removed:"¿Qué retiró? (o 'nada retirado')",equipment:"¿Qué equipos hay aquí? (o 'sin equipos')",height:'¿Y la altura del techo?',L:{name:'Habitación',size:'Medidas',covering:'Piso',damage:'Daños',removed:'Retirado',equipment:'Equipos'},all:'Listo. Presione Room done.'}
+};
+const ORDER=['name','size','covering','damage','removed','equipment'];
+const P=window.VoiceParse, $=id=>document.getElementById(id);
+let lang='en',rooms=[],room=P.emptyRoom(),manual={},photos=[],stream=null,ac=null,proc=null,paused=false;
+let chunks=[],chunkLen=0,speechSeen=false,silentFor=0,inflight=0;
+const RATE=16000,MAXSEC=14,SILENCE=1.2,THRESH=0.012;
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function done(k){return manual[k]||P.checklist(room)[k];}
+function chip(k){if(k==='name')return room.name||'';if(k==='size')return room.L&&room.W?`${room.L}×${room.W}${room.H?'×'+room.H:''}`:'';if(k==='covering')return room.covering||'';if(k==='removed')return room.nothingRemoved?'none':(room.removed.length?String(room.removed.length):'');if(k==='equipment')return room.noEquipment?'none':Object.entries(room.equipment).map(([a,b])=>b+'×'+a.split(' ')[0]).join(', ');return '';}
+function draw(){const t=T[lang];$('roomTag').textContent=room.name||('Room '+(rooms.length+1));const next=ORDER.find(k=>!done(k));
+ $('prompt').textContent=next?((next==='size'&&room.L&&room.W&&!room.H)?t.height:t[next]):t.all;
+ $('items').innerHTML=ORDER.map(k=>`<span class="it ${done(k)?'done':''} ${k===next?'next':''}" data-k="${k}">${done(k)?'✓ ':''}${esc(t.L[k])}<small>${esc(chip(k))}</small></span>`).join('');
+ document.querySelectorAll('.it').forEach(e=>e.onclick=()=>{manual[e.dataset.k]=!manual[e.dataset.k];draw();});}
+function hear(text){text=(text||'').trim();if(!text)return;$('heard').textContent='“'+text+'”';for(const p of text.split(/(?<=[.!?])\s+/)){if(lang==='en'||true)P.parse(room,p);}draw();}
+function setState(s,on){$('state').textContent=s;$('state').classList.toggle('on',!!on);}
+
+function encodeWav(bufs,len){const b=new ArrayBuffer(44+len*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+ w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,RATE,true);v.setUint32(28,RATE*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
+ let o=44;for(const f of bufs)for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(o,x<0?x*0x8000:x*0x7fff,true);o+=2;}return new Blob([b],{type:'audio/wav'});}
+async function sendChunk(){if(!chunkLen)return;const blob=encodeWav(chunks,chunkLen);chunks=[];chunkLen=0;speechSeen=false;silentFor=0;
+ inflight++;setState('Listening · understanding…',true);
+ try{const fd=new FormData();fd.append('audio',blob,'clip.wav');const r=await fetch(STT,{method:'POST',body:fd});const j=await r.json();hear(j.text);}
+ catch(e){$('heard').textContent='Could not reach the transcriber ('+e.message+'). Check signal.';}
+ finally{inflight--;if(!paused)setState(inflight?'Listening · understanding…':'Listening',true);}}
+function onAudio(e){if(paused)return;const input=e.inputBuffer.getChannelData(0),ratio=ac.sampleRate/RATE,n=Math.floor(input.length/ratio),out=new Float32Array(n);let sum=0;
+ for(let i=0;i<n;i++){const v=input[Math.floor(i*ratio)];out[i]=v;sum+=v*v;}
+ const rms=Math.sqrt(sum/n);$('level').firstElementChild.style.width=Math.min(100,rms*900)+'%';
+ const sec=n/RATE;if(rms>THRESH){speechSeen=true;silentFor=0;}else silentFor+=sec;
+ if(speechSeen||chunkLen<RATE*0.6){chunks.push(out);chunkLen+=n;}
+ if(!speechSeen&&chunkLen>RATE*0.6){chunks=[];chunkLen=0;}
+ if(speechSeen&&(silentFor>=SILENCE||chunkLen>=RATE*MAXSEC))sendChunk();}
+
+$('go').onclick=async()=>{lang=$('lang').value;$('startErr').textContent='';
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:'environment'}}});}
+ catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e2){$('startErr').textContent='Microphone not available here ('+e2.name+'). On iPhone, allow the microphone for this site in Safari settings, or tell Claude it was blocked.';return;}}
+ $('cam').srcObject=stream;
+ ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+ const src=ac.createMediaStreamSource(stream);proc=ac.createScriptProcessor(4096,1,1);proc.onaudioprocess=onAudio;src.connect(proc);proc.connect(ac.destination);
+ try{await navigator.wakeLock?.request('screen');}catch(_){}
+ ['startView'].forEach(id=>$(id).classList.add('hide'));['cam','topbar','panel','shots'].forEach(id=>$(id).classList.remove('hide'));setState('Listening',true);draw();};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Resume':'⏸ Pause';if(paused){if(chunkLen)sendChunk();setState('Paused');}else setState('Listening',true);};
+$('snap').onclick=()=>{const v=$('cam');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.8);photos.push({room:rooms.length,url:d});const im=document.createElement('img');im.src=d;$('shots').prepend(im);while($('shots').children.length>4)$('shots').lastChild.remove();};
+$('done').onclick=async()=>{paused=true;if(chunkLen)await sendChunk();rooms.push(room);$('sumView').classList.remove('hide');showSummary();};
+$('another').onclick=()=>{room=P.emptyRoom();manual={};$('shots').innerHTML='';$('heard').textContent='';$('sumView').classList.add('hide');$('report').classList.add('hide');paused=false;$('pause').textContent='⏸ Pause';setState('Listening',true);draw();};
+
+function one(a,b){return b===1?a.replace('devices (AFD)','device (AFD)').replace(/s$/,''):a;}
+function fmt(n){return n==null?'?':(+n).toFixed(1);}
+function modeNote(it){return it.mode==='all'?'(all walls)':it.mode==='half'?'(half the walls)':it.mode==='whole'?'(whole room)':it.mode==='unsure'?'<span class="flag">(amount not said – assumed whole room, check)</span>':'(as said)';}
+function showSummary(){$('rooms').innerHTML=rooms.map((r,ri)=>`<div class="card"><table>
+ <tr><td>Room</td><td><input data-r="${ri}" data-f="name" value="${esc(r.name||'')}" placeholder="not heard" style="width:100%"></td></tr>
+ <tr><td>Size (m)</td><td><div class="row"><input class="num" data-r="${ri}" data-f="L" value="${esc(r.L??'')}" placeholder="L" inputmode="decimal"> × <input class="num" data-r="${ri}" data-f="W" value="${esc(r.W??'')}" placeholder="W" inputmode="decimal"> × <input class="num" data-r="${ri}" data-f="H" value="${esc(r.H??'')}" placeholder="H" inputmode="decimal"></div><div class="muted">${r.L&&r.W?`${P.area(r)} m² · perimeter ${P.perimeter(r)} lm`:''}</div></td></tr>
+ <tr><td>Floor</td><td><input data-r="${ri}" data-f="covering" value="${esc(r.covering||'')}" placeholder="not heard" style="width:100%"></td></tr>
+ <tr><td>Damage</td><td>${r.damage.length?r.damage.map(d=>'“'+esc(d)+'”').join('<br>'):'<span class="flag">nothing heard</span>'}</td></tr>
+ <tr><td>Removed</td><td>${r.nothingRemoved&&!r.removed.length?'Nothing removed':''}${r.removed.map((it,ii)=>`<div class="row" style="margin:3px 0"><input class="num" data-r="${ri}" data-i="${ii}" value="${esc(P.qtyFor(r,it)??'')}" inputmode="decimal"><span>${esc(it.unit)} ${esc(it.label)}${it.height?' cut to '+esc(it.height):''}</span></div><div class="muted">${modeNote(it)}${it.action.includes('store')?' · store for reinstatement':''}</div>`).join('')}${!r.nothingRemoved&&!r.removed.length?'<span class="flag">nothing heard</span>':''}</td></tr>
+ <tr><td>Equipment</td><td>${r.noEquipment?'None':(Object.entries(r.equipment).map(([a,b])=>b+' x '+esc(one(a,b))).join('<br>')||'<span class="flag">nothing heard</span>')}</td></tr>
+ <tr><td>Photos</td><td class="thumbs">${photos.filter(p=>p.room===ri).map(p=>`<img src="${p.url}" alt="Photo">`).join('')||'<span class="muted">none</span>'}</td></tr>
+ <tr><td>Heard</td><td class="muted">${r.heard.map(h=>'“'+esc(h)+'”').join(' ')}</td></tr></table></div>`).join('');
+ document.querySelectorAll('#rooms input').forEach(inp=>inp.onchange=()=>{const r=rooms[+inp.dataset.r];if(inp.dataset.i!=null){const it=r.removed[+inp.dataset.i];it.qty=+inp.value;it.mode='typed';}else{const f=inp.dataset.f;r[f]=['L','W','H'].includes(f)?(inp.value?+inp.value:null):inp.value;}showSummary();});}
+$('finish').onclick=()=>{const g=rooms.filter(r=>r.removed.length).map(r=>{const by={};r.removed.forEach(it=>{(by[it.action]=by[it.action]||[]).push(it)});return `<h4>${esc(r.name||'Room')}</h4>`+Object.entries(by).map(([a,l])=>`${esc(a)}:<ul>${l.map(it=>`<li>${fmt(P.qtyFor(r,it))} ${esc(it.unit)} ${esc(it.label)}${it.height?' cut to '+esc(it.height):''}</li>`).join('')}</ul>`).join('');}).join('');
+ const eq={};rooms.forEach(r=>Object.entries(r.equipment).forEach(([a,b])=>eq[a]=(eq[a]||0)+b));
+ $('report').classList.remove('hide');$('report').innerHTML=`<b>WORKS COMPLETED</b><h4>Invasive works – by room</h4>${g||'<div class="muted">None recorded.</div>'}<h4>Equipment installed</h4><ul>${Object.entries(eq).map(([a,b])=>`<li>${b} x ${esc(one(a,b))}</li>`).join('')||'<li>None</li>'}</ul><h4>Affected rooms</h4><ul>${rooms.map(r=>`<li>${esc(r.name||'Room')} – ${r.L??'?'} m × ${r.W??'?'} m${r.H?', ceiling '+r.H+' m':''} – ${esc(r.covering||'covering not recorded')}</li>`).join('')}</ul>`;
+ $('report').scrollIntoView({behavior:'smooth'});};
+</script>
+</body></html>
