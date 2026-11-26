@@ -2,90 +2,120 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Guided Room Capture</title>
+<title>Make Safe Capture – TEST</title>
 <style>
-  :root{--bg:#0f151c;--card:rgba(20,28,38,.88);--ink:#eef3f8;--muted:#a9b6c5;--line:#3a4a5c;--brand:#4f86bd;--ok:#2f9a5e;--warn:#f0c040;--chip:rgba(255,255,255,.14);--paper:#f3f5f8;--paperInk:#16212e;--paperLine:#d3dbe4;color-scheme:dark}
+  :root{--paper:#f3f5f8;--card:#fff;--ink:#16212e;--muted:#5b6878;--line:#d3dbe4;--brand:#1f3b5a;--ok:#23794a;--warnBg:#fff4d6;--warnInk:#7a5200;--bad:#b3261e;--chip:#e7ecf2;
+    --dark:#0f151c;--glass:rgba(0,0,0,.62);--onDark:#eef3f8;--next:#f0c040}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
-  button,.btn{font:inherit;border:0;border-radius:14px;padding:14px 16px;cursor:pointer;background:var(--chip);color:var(--ink);text-align:center;display:block}
-  .primary{background:var(--brand);color:#fff;font-weight:600}
-  .go{background:var(--ok);color:#fff;font-weight:600}
-  .rec{background:#c0392b;color:#fff;font-weight:700}
+  html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--chip);color:var(--ink)}
+  button:disabled{opacity:.45}
+  .primary{background:var(--brand);color:#fff;font-weight:600}.go{background:var(--ok);color:#fff;font-weight:600}
   .hide{display:none!important}
   .muted{color:var(--muted);font-size:13.5px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .grow{flex:1;min-width:0}
-  /* start + summary screens */
-  .page{position:fixed;inset:0;overflow:auto;background:var(--paper);color:var(--paperInk);padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));z-index:20}
-  .page .muted{color:#5b6878}
-  .page h1{font-size:21px;margin:4px 0 10px;color:#1f3b5a}
-  .card{background:#fff;border:1px solid var(--paperLine);border-radius:12px;padding:14px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
-  .page button{background:#e7ecf2;color:var(--paperInk)}
-  .page .primary{background:#1f3b5a;color:#fff}.page .go{background:#23794a;color:#fff}
-  select,input{font:inherit;padding:9px;border:1px solid var(--paperLine);border-radius:10px;background:#fff;color:var(--paperInk)}
-  /* capture screen */
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:0}
+  .screen{position:fixed;inset:0;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  h1{font-size:20px;margin:2px 0 10px;color:var(--brand)}
+  h2{font-size:15px;margin:16px 0 6px;color:var(--brand);text-transform:uppercase;letter-spacing:.04em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+  .step{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
+  .step b{flex:1}
+  .pill{font-size:12.5px;padding:3px 9px;border-radius:12px;background:var(--chip);white-space:nowrap}
+  .pill.ok{background:#d6f0e0;color:#155c35}.pill.todo{background:var(--warnBg);color:var(--warnInk)}
+  select,input,textarea{font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+  label.ck{display:flex;gap:8px;align-items:center;padding:6px 0}label.ck input{width:auto}
+  .warn{background:var(--warnBg);color:var(--warnInk);border-radius:10px;padding:8px 10px;font-size:14px;margin:4px 0}
+  /* capture */
+  #cap{background:var(--dark);color:var(--onDark);padding:0}
   #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#1b2430}
-  #topbar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
-  #roomTag{font-weight:700;font-size:18px;text-shadow:0 1px 3px #000}
-  #state{font-size:13px;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.5)}
-  #state.on{background:#c0392b}
-  #panel{position:fixed;left:0;right:0;bottom:0;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.82) 14%);display:flex;flex-direction:column;gap:8px}
-  #prompt{font-size:23px;font-weight:700;line-height:1.2;text-shadow:0 1px 4px #000}
-  #heard{font-size:14px;color:#dfe7ef;font-style:italic;min-height:19px;text-shadow:0 1px 3px #000}
-  #items{display:flex;flex-wrap:wrap;gap:6px}
-  .it{background:var(--chip);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:6px 11px;font-size:13.5px;cursor:pointer;user-select:none}
-  .it.done{background:var(--ok);border-color:var(--ok)}
-  .it.next{box-shadow:0 0 0 2px var(--warn) inset}
+  #capTop{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;background:linear-gradient(rgba(0,0,0,.7),transparent)}
+  #capTop button{background:var(--glass);color:#fff;padding:9px 12px}
+  #capTitle{flex:1;font-weight:700;font-size:17px;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #vstate{font-size:12.5px;padding:4px 9px;border-radius:12px;background:var(--glass)}#vstate.on{background:#c0392b}
+  #capPanel{position:fixed;left:0;right:0;bottom:0;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.85) 12%);display:flex;flex-direction:column;gap:8px;max-height:72vh;overflow:auto}
+  #prompt{font-size:22px;font-weight:700;line-height:1.2;text-shadow:0 1px 4px #000}
+  #heard{font-size:14px;color:#dfe7ef;font-style:italic;min-height:18px}
+  #capWarn .warn{font-size:13px}
+  #level{height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}#level>i{display:block;height:100%;width:0;background:#7ee0a1}
+  #chips{display:flex;flex-wrap:wrap;gap:6px}
+  .it{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:6px 11px;font-size:13.5px;cursor:pointer;color:#fff}
+  .it.done{background:var(--ok);border-color:var(--ok)}.it.next{box-shadow:0 0 0 2px var(--next) inset}
   .it small{opacity:.85;margin-left:4px}
-  #level{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
-  #level>i{display:block;height:100%;width:0;background:#7ee0a1;transition:width .08s}
-  #shots{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:4px}
-  #shots img{width:52px;height:52px;object-fit:cover;border:2px solid #fff;border-radius:6px}
-  table{border-collapse:collapse;width:100%}
-  td{padding:5px 4px;vertical-align:top}
-  td:first-child{width:88px;color:#5b6878;font-size:13.5px}
-  .num{width:72px}
-  .flag{color:#9a6700;font-size:12.5px}
-  .out h4{margin:8px 0 2px;color:#1f3b5a}.out ul{margin:2px 0 6px;padding-left:20px}
-  .thumbs{display:flex;flex-wrap:wrap;gap:4px}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+  #capPanel button{background:rgba(255,255,255,.16);color:#fff}#capPanel .go{background:var(--ok)}
+  #thinking{font-size:12.5px;color:#ffd77a;min-height:16px}
+  /* ask */
+  #askBtn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;border-radius:30px;padding:14px 18px;background:#6b3fa0;color:#fff;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:none;user-select:none;-webkit-user-select:none}
+  #askBtn.held{background:#c0392b}
+  #cap #askBtn{bottom:auto;top:calc(56px + env(safe-area-inset-top))}
+  #sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+  #sheetBox{background:var(--paper);color:var(--ink);width:100%;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px max(14px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .ritem{border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#fff}
+  .answer{background:#efe7fa;border:1px solid #d6c4ef;border-radius:12px;padding:10px 12px;white-space:pre-wrap}
+  .out h4{margin:10px 0 2px;color:var(--brand)}.out ul{margin:2px 0 6px;padding-left:20px}.out p{margin:4px 0}
+  .thumbs{display:flex;flex-wrap:wrap;gap:4px}.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px}
 </style></head><body>
 
-<div class="page" id="startView">
-  <h1>Guided room capture</h1>
+<!-- START -->
+<div class="screen" id="start">
+  <h1>Make safe capture <span class="muted">(TEST)</span></h1>
   <div class="card">
-    <div>Press <b>Start</b> once, then walk the room and talk. It listens the whole time. The checklist ticks itself off a few seconds after you say each thing. Tap a chip to tick it by hand.</div>
-    <div class="muted"><b>Try:</b> "This is bedroom 2. It's 3.6 by 4.2 by 2.4. Carpet floor. Carpet's wet along the back wall. Removed all the skirting and cut the plaster at 300 all the way around. Two air movers and one dehu."</div>
-    <div class="row"><label for="lang"><b>Prompts in</b></label>
-      <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="vi">Tiếng Việt</option><option value="fil">Tagalog / Filipino</option><option value="es">Español</option></select></div>
-    <div class="muted">You can speak any language and it will write down what you said. The automatic ticks understand English only in this test.</div>
+    <p style="margin-top:0">Talk through the job and the sheet fills itself in. Tap anything to fill or fix it by hand. Hold <b>Ask</b> to ask a question at any time.</p>
+    <div class="row" style="margin:6px 0"><div class="grow"><div class="muted">Insurer</div>
+      <select id="insurer"><option>Suncorp group</option><option>IAG (RACV / CGU)</option><option>UBS</option><option>InsureBuild</option><option>Allianz</option><option>Other / private</option></select></div></div>
+    <div class="row" style="margin:6px 0"><div class="grow"><div class="muted">Prompts in</div>
+      <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="vi">Tiếng Việt</option><option value="fil">Tagalog</option><option value="es">Español</option></select></div></div>
+    <label class="ck"><input type="checkbox" id="voiceOn" checked> Use voice (untick for manual only)</label>
+    <div class="muted">You can talk in any language. The sheet is always written in English.</div>
   </div>
   <button class="primary" id="go" style="width:100%">Start</button>
-  <div class="muted" id="startErr" style="margin-top:10px"></div>
-  <div class="muted" style="margin-top:10px">TEST only. Short sound clips are sent to be turned into text; nothing is saved to any job.</div>
+  <p class="muted" id="startErr"></p>
+  <p class="muted">TEST only, sample use. Short sound clips go to n8n to be turned into text and understood by AI. Nothing is saved to any job.</p>
 </div>
 
-<video id="cam" class="hide" autoplay playsinline muted></video>
-<div id="topbar" class="hide"><span id="roomTag">Room 1</span><span id="state">Starting…</span></div>
-<div id="shots" class="hide"></div>
-<div id="panel" class="hide">
-  <div id="prompt"></div>
-  <div id="heard"></div>
-  <div id="level"><i></i></div>
-  <div id="items"></div>
-  <div class="row">
-    <button class="grow" id="snap">📷 Photo</button>
-    <button class="grow" id="pause">⏸ Pause</button>
-    <button class="go grow" id="done">Room done ✓</button>
+<!-- HUB -->
+<div class="screen hide" id="hub">
+  <h1>Make safe – <span id="hubIns"></span></h1>
+  <div id="hubSteps"></div>
+  <h2>General works completed</h2>
+  <div class="card" id="gw"></div>
+  <h2>Equipment (from rooms)</h2>
+  <div class="card" id="eqTot"></div>
+  <button class="go" id="toReview" style="width:100%;margin-top:12px">Review and submit</button>
+  <div id="askOut"></div>
+</div>
+
+<!-- CAPTURE -->
+<div class="screen hide" id="cap">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="capTop"><button id="back">‹ Job</button><span id="capTitle"></span><span id="vstate">Voice off</span></div>
+  <div id="capPanel">
+    <div id="prompt"></div>
+    <div id="heard"></div>
+    <div id="thinking"></div>
+    <div id="capWarn"></div>
+    <div id="level"><i></i></div>
+    <div id="chips"></div>
+    <div class="row">
+      <button class="grow" id="snap">📷 Photo</button>
+      <button class="grow" id="vToggle">⏸ Voice</button>
+      <button class="grow" id="edit">✎ Edit</button>
+      <button class="go grow" id="capDone">Done ✓</button>
+    </div>
   </div>
 </div>
 
-<div class="page hide" id="sumView">
-  <h1>Check and confirm</h1>
-  <div class="muted">This is what would go into the make safe sheet. Fix anything it got wrong, then add another room or finish.</div>
-  <div id="rooms"></div>
-  <div class="row"><button class="primary grow" id="another">+ Next room</button><button class="go grow" id="finish">Show the report lines</button></div>
-  <div class="card out hide" id="report"></div>
+<!-- REVIEW -->
+<div class="screen hide" id="review">
+  <h1>Review</h1>
+  <div id="missing"></div>
+  <div class="card out" id="reportOut"></div>
+  <div class="row"><button class="grow" id="revBack">‹ Back to job</button><button class="go grow" id="submit">Submit (test)</button></div>
+  <p class="muted" id="subMsg"></p>
 </div>
+
+<button id="askBtn" class="hide">🎤 Hold to ask</button>
+<div id="sheet" class="hide"><div id="sheetBox"></div></div>
 
 <script>
 // Understands what a technician says about one room and fills the room record.
@@ -245,75 +275,245 @@
 
 </script>
 <script>
-const STT='https://amtec.app.n8n.cloud/webhook/amtec-test-voice-room-7q4k-stt';
-const T={
- en:{name:'Say the room name',size:'Length, width and height?',covering:"What's the floor covering?",damage:"What's damaged or wet, and where?",removed:'What did you remove? (or "nothing removed")',equipment:'What equipment is in here? (or "no equipment")',height:'And the ceiling height?',L:{name:'Room',size:'Size',covering:'Floor',damage:'Damage',removed:'Removed',equipment:'Equipment'},all:'All done here. Press Room done.'},
- fr:{name:'Dites le nom de la pièce',size:'Longueur, largeur et hauteur ?',covering:'Quel est le revêtement de sol ?',damage:"Qu'est-ce qui est endommagé ou mouillé, et où ?",removed:"Qu'avez-vous retiré ? (ou « rien retiré »)",equipment:'Quel équipement est ici ? (ou « aucun équipement »)',height:'Et la hauteur sous plafond ?',L:{name:'Pièce',size:'Dimensions',covering:'Sol',damage:'Dégâts',removed:'Retiré',equipment:'Équipement'},all:'Pièce terminée. Appuyez sur Room done.'},
- vi:{name:'Nói tên phòng',size:'Chiều dài, chiều rộng và chiều cao?',covering:'Sàn lát loại gì?',damage:'Chỗ nào bị hư hỏng hoặc bị ướt?',removed:"Bạn đã tháo dỡ những gì? (hoặc 'không tháo gì')",equipment:"Trong phòng có thiết bị gì? (hoặc 'không có thiết bị')",height:'Còn chiều cao trần?',L:{name:'Phòng',size:'Kích thước',covering:'Sàn',damage:'Hư hỏng',removed:'Đã tháo',equipment:'Thiết bị'},all:'Xong phòng này. Bấm Room done.'},
- fil:{name:'Sabihin ang pangalan ng kuwarto',size:'Haba, lapad at taas?',covering:'Ano ang sahig?',damage:'Ano ang sira o basa, at saan?',removed:"Ano ang tinanggal mo? (o 'walang tinanggal')",equipment:"Anong equipment ang nandito? (o 'walang equipment')",height:'At ang taas ng kisame?',L:{name:'Kuwarto',size:'Sukat',covering:'Sahig',damage:'Sira',removed:'Tinanggal',equipment:'Equipment'},all:'Tapos na. Pindutin ang Room done.'},
- es:{name:'Diga el nombre de la habitación',size:'¿Largo, ancho y alto?',covering:'¿Qué tipo de piso tiene?',damage:'¿Qué está dañado o mojado, y dónde?',removed:"¿Qué retiró? (o 'nada retirado')",equipment:"¿Qué equipos hay aquí? (o 'sin equipos')",height:'¿Y la altura del techo?',L:{name:'Habitación',size:'Medidas',covering:'Piso',damage:'Daños',removed:'Retirado',equipment:'Equipos'},all:'Listo. Presione Room done.'}
-};
-const ORDER=['name','size','covering','damage','removed','equipment'];
+const HOOK='https://amtec.app.n8n.cloud/webhook/amtec-test-voice-room-7q4k';
+const STT=HOOK+'-stt', AI=HOOK+'-ai';
 const P=window.VoiceParse, $=id=>document.getElementById(id);
-let lang='en',rooms=[],room=P.emptyRoom(),manual={},photos=[],stream=null,ac=null,proc=null,paused=false;
-let chunks=[],chunkLen=0,speechSeen=false,silentFor=0,inflight=0;
-const RATE=16000,MAXSEC=14,SILENCE=1.2,THRESH=0.012;
+const EQUIP=['Air movers','Dehumidifiers','AFD 500 CFM','AFD 2200 CFM','AFD 500 CFM with charcoal filter','AFD 2200 CFM with charcoal filter','Hydroxyl generator','Ozone generator','Thermal fogger','Boost bars','Drymatic 2',"Inject it dry's",'Phoenix 1200 Desiccant'];
+const MATERIALS=[['skirting','lm'],['plasterboard','lm'],['cornice','lm'],['architraves','lm'],['kick boards','lm'],['carpet and underlay','m²'],['carpet','m²'],['underlay','m²'],['vinyl planks','m²'],['vinyl','m²'],['floating floor','m²'],['tiles','m²'],['timber flooring','m²'],['ceiling plasterboard','m²'],['insulation','m²'],['cabinetry / joinery','lm'],['doors / windows','each'],['holes drilled','each']];
+const HEIGHTS=['skirting height','150 mm','300 mm','600 mm','1200 mm','1350 mm','full height'];
+const COVERINGS=['Carpet','Carpet tiles','Vinyl planks','Vinyl / lino','Floating floor','Laminate','Tiles','Timber','Concrete','Other'];
+const GW=['Water extraction','Moisture readings taken and recorded','Antimicrobial applied to affected areas','Contents moved and protected','Drying equipment installed','Containment installed','Soot and smoke residue cleaned','Odour control commenced'];
+const PR={
+ en:{arrival:'Type of loss, cause, and roughly when the house was built?',room:'Say the room name',next:'What still needs doing, and when?',done:'All done here. Press Done.'},
+ fr:{arrival:'Type de sinistre, cause, et année approximative de construction ?',room:'Dites le nom de la pièce',next:'Que reste-t-il à faire, et quand ?',done:'Terminé. Appuyez sur Done.'},
+ vi:{arrival:'Loại thiệt hại, nguyên nhân, và nhà xây khoảng năm nào?',room:'Nói tên phòng',next:'Còn việc gì cần làm, và khi nào?',done:'Xong. Bấm Done.'},
+ fil:{arrival:'Uri ng pinsala, sanhi, at kailan halos itinayo ang bahay?',room:'Sabihin ang pangalan ng kuwarto',next:'Ano pa ang kailangang gawin, at kailan?',done:'Tapos na. Pindutin ang Done.'},
+ es:{arrival:'¿Tipo de daño, causa y año aproximado de construcción?',room:'Diga el nombre de la habitación',next:'¿Qué falta hacer y cuándo?',done:'Listo. Presione Done.'}};
+
+let job={insurer:'',lang:'en',voice:true,arrival:{lossTypes:[],cause:null,buildingAge:null,hazards:[],noHazards:false},rooms:[],gw:[],next:{none:false,visits:[],reattendDays:null},photos:[],warn:{}};
+let cur=null; // {type:'arrival'|'room'|'next', i}
+let stream=null,ac=null,voiceLive=false,askHeld=false,speaking=false;
+let chunks=[],chunkLen=0,speechSeen=false,silentFor=0,askBuf=[],askLen=0;
+let aiQueue=Promise.resolve();
+const RATE=16000,MAXSEC=14,SILENCE=1.1,THRESH=0.012;
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function done(k){return manual[k]||P.checklist(room)[k];}
-function chip(k){if(k==='name')return room.name||'';if(k==='size')return room.L&&room.W?`${room.L}×${room.W}${room.H?'×'+room.H:''}`:'';if(k==='covering')return room.covering||'';if(k==='removed')return room.nothingRemoved?'none':(room.removed.length?String(room.removed.length):'');if(k==='equipment')return room.noEquipment?'none':Object.entries(room.equipment).map(([a,b])=>b+'×'+a.split(' ')[0]).join(', ');return '';}
-function draw(){const t=T[lang];$('roomTag').textContent=room.name||('Room '+(rooms.length+1));const next=ORDER.find(k=>!done(k));
- $('prompt').textContent=next?((next==='size'&&room.L&&room.W&&!room.H)?t.height:t[next]):t.all;
- $('items').innerHTML=ORDER.map(k=>`<span class="it ${done(k)?'done':''} ${k===next?'next':''}" data-k="${k}">${done(k)?'✓ ':''}${esc(t.L[k])}<small>${esc(chip(k))}</small></span>`).join('');
- document.querySelectorAll('.it').forEach(e=>e.onclick=()=>{manual[e.dataset.k]=!manual[e.dataset.k];draw();});}
-function hear(text){text=(text||'').trim();if(!text)return;$('heard').textContent='“'+text+'”';for(const p of text.split(/(?<=[.!?])\s+/)){if(lang==='en'||true)P.parse(room,p);}draw();}
-function setState(s,on){$('state').textContent=s;$('state').classList.toggle('on',!!on);}
+function show(id){['start','hub','cap','review'].forEach(s=>$(s).classList.toggle('hide',s!==id));$('askBtn').classList.toggle('hide',id==='start');}
+function secState(){return cur.type==='room'?job.rooms[cur.i]:job[cur.type];}
 
+/* ---------- checklists ---------- */
+function roomChecks(r){const c=P.checklist(r);return [['name','Room',c.name,r.name||''],['size','Size',c.size,r.L&&r.W?`${r.L}×${r.W}${r.H?'×'+r.H:''}`:''],['covering','Floor',c.covering,r.covering||''],['damage','Damage',c.damage,''],['removed','Removed',c.removed,r.nothingRemoved?'none':(r.removed.length||'')],['equipment','Equipment',c.equipment,r.noEquipment?'none':Object.values(r.equipment).reduce((a,b)=>a+b,0)||'']];}
+function arrivalChecks(a){return [['loss','Type of loss',a.lossTypes.length>0,a.lossTypes.join(', ')],['cause','Cause',!!a.cause,''],['age','Building age',!!a.buildingAge,a.buildingAge||''],['haz','Hazards',a.noHazards||a.hazards.length>0,a.noHazards?'none':a.hazards.join(', ')]];}
+function nextChecks(n){return [['next','Next attendance',n.none||n.visits.length>0,n.none?'none needed':(n.visits.length?n.visits.length+' visit(s)':'')]];}
+function checks(){return cur.type==='room'?roomChecks(secState()):cur.type==='arrival'?arrivalChecks(job.arrival):nextChecks(job.next);}
+function countOk(list){return list.filter(x=>x[2]).length;}
+
+/* ---------- hub ---------- */
+function equipTotals(){const t={};job.rooms.forEach(r=>Object.entries(r.equipment||{}).forEach(([k,v])=>t[k]=(t[k]||0)+(+v||0)));return t;}
+function drawHub(){
+  $('hubIns').textContent=job.insurer;
+  const a=arrivalChecks(job.arrival),n=nextChecks(job.next);
+  let h=`<div class="step" data-go="arrival"><span>🚪</span><b>Arrival</b><span class="pill ${countOk(a)===a.length?'ok':'todo'}">${countOk(a)}/${a.length}</span></div>`;
+  h+=`<h2>Rooms</h2>`;
+  job.rooms.forEach((r,i)=>{const c=roomChecks(r);h+=`<div class="step" data-go="room" data-i="${i}"><span>🏠</span><b>${esc(r.name||'Room '+(i+1))}</b><span class="pill ${countOk(c)===c.length?'ok':'todo'}">${countOk(c)}/${c.length}</span></div>`;});
+  h+=`<button id="addRoom" style="width:100%">+ Add room</button>`;
+  h+=`<h2>Next</h2><div class="step" data-go="next"><span>📅</span><b>Next attendance</b><span class="pill ${countOk(n)?'ok':'todo'}">${countOk(n)?'done':'to do'}</span></div>`;
+  $('hubSteps').innerHTML=h;
+  document.querySelectorAll('#hubSteps .step').forEach(e=>e.onclick=()=>openSection(e.dataset.go,+e.dataset.i));
+  $('addRoom').onclick=()=>{job.rooms.push(P.emptyRoom());openSection('room',job.rooms.length-1);};
+  $('gw').innerHTML=GW.map((g,i)=>`<label class="ck"><input type="checkbox" data-g="${i}" ${job.gw.includes(g)?'checked':''}> ${esc(g)}</label>`).join('')+'<div class="muted">Sample list; the real one comes from the make safe sheet.</div>';
+  document.querySelectorAll('#gw input').forEach(c=>c.onchange=()=>{const g=GW[+c.dataset.g];job.gw=c.checked?[...new Set([...job.gw,g])]:job.gw.filter(x=>x!==g);});
+  const t=equipTotals();$('eqTot').innerHTML=Object.keys(t).length?Object.entries(t).map(([k,v])=>`${v} x ${esc(k)}`).join('<br>'):'<span class="muted">None yet. Add equipment inside each room.</span>';
+}
+
+/* ---------- capture ---------- */
+function openSection(type,i){cur={type,i:type==='room'?i:null};show('cap');resetBuf();drawCap();setVoice(job.voice);}
+function drawCap(){
+  const st=secState();
+  $('capTitle').textContent=cur.type==='room'?(st.name||'Room '+(cur.i+1)):cur.type==='arrival'?'Arrival':'Next attendance';
+  const list=checks();const next=list.find(x=>!x[2]);
+  const key=cur.type==='room'?'r'+cur.i:cur.type;
+  const ai=job.warn[key]||{};
+  $('prompt').textContent=next?(ai.next_prompt&&job.lang==='en'?ai.next_prompt:(cur.type==='room'&&next[0]!=='name'?next[1]+'?':PR[job.lang][cur.type])):PR[job.lang].done;
+  $('capWarn').innerHTML=(ai.warnings||[]).map(w=>`<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  $('chips').innerHTML=list.map(x=>`<span class="it ${x[2]?'done':''} ${next&&x[0]===next[0]?'next':''}" data-k="${x[0]}">${x[2]?'✓ ':''}${esc(x[1])}<small>${esc(x[3])}</small></span>`).join('');
+  document.querySelectorAll('#chips .it').forEach(e=>e.onclick=()=>openEditor());
+}
+function resetBuf(){chunks=[];chunkLen=0;speechSeen=false;silentFor=0;}
+function setVoice(on){voiceLive=!!(on&&stream);$('vstate').textContent=voiceLive?'Listening':(stream?'Voice paused':'Manual');$('vstate').classList.toggle('on',voiceLive);$('vToggle').textContent=voiceLive?'⏸ Voice':'▶ Voice';$('vToggle').disabled=!stream;}
+$('vToggle').onclick=()=>{job.voice=!voiceLive;setVoice(job.voice);};
+$('back').onclick=$('capDone').onclick=()=>{flushAndThen(()=>{cur=null;show('hub');drawHub();});};
+function flushAndThen(fn){if(chunkLen&&speechSeen){const s=secCtx();sendClip(encodeWav(chunks,chunkLen),s);}resetBuf();aiQueue.then(fn);}
+function secCtx(){return {type:cur.type,i:cur.i};}
+
+/* ---------- audio ---------- */
 function encodeWav(bufs,len){const b=new ArrayBuffer(44+len*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
  w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,RATE,true);v.setUint32(28,RATE*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
  let o=44;for(const f of bufs)for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(o,x<0?x*0x8000:x*0x7fff,true);o+=2;}return new Blob([b],{type:'audio/wav'});}
-async function sendChunk(){if(!chunkLen)return;const blob=encodeWav(chunks,chunkLen);chunks=[];chunkLen=0;speechSeen=false;silentFor=0;
- inflight++;setState('Listening · understanding…',true);
- try{const fd=new FormData();fd.append('audio',blob,'clip.wav');const r=await fetch(STT,{method:'POST',body:fd});const j=await r.json();hear(j.text);}
- catch(e){$('heard').textContent='Could not reach the transcriber ('+e.message+'). Check signal.';}
- finally{inflight--;if(!paused)setState(inflight?'Listening · understanding…':'Listening',true);}}
-function onAudio(e){if(paused)return;const input=e.inputBuffer.getChannelData(0),ratio=ac.sampleRate/RATE,n=Math.floor(input.length/ratio),out=new Float32Array(n);let sum=0;
- for(let i=0;i<n;i++){const v=input[Math.floor(i*ratio)];out[i]=v;sum+=v*v;}
- const rms=Math.sqrt(sum/n);$('level').firstElementChild.style.width=Math.min(100,rms*900)+'%';
- const sec=n/RATE;if(rms>THRESH){speechSeen=true;silentFor=0;}else silentFor+=sec;
- if(speechSeen||chunkLen<RATE*0.6){chunks.push(out);chunkLen+=n;}
- if(!speechSeen&&chunkLen>RATE*0.6){chunks=[];chunkLen=0;}
- if(speechSeen&&(silentFor>=SILENCE||chunkLen>=RATE*MAXSEC))sendChunk();}
+function onAudio(e){
+  const input=e.inputBuffer.getChannelData(0),ratio=ac.sampleRate/RATE,n=Math.floor(input.length/ratio),out=new Float32Array(n);let sum=0;
+  for(let i=0;i<n;i++){const v=input[Math.floor(i*ratio)];out[i]=v;sum+=v*v;}
+  const rms=Math.sqrt(sum/n);$('level').firstElementChild.style.width=Math.min(100,rms*900)+'%';
+  if(speaking)return;
+  if(askHeld){askBuf.push(out);askLen+=n;return;}
+  if(!voiceLive||!cur)return;
+  const sec=n/RATE;if(rms>THRESH){speechSeen=true;silentFor=0;}else silentFor+=sec;
+  if(speechSeen||chunkLen<RATE*0.6){chunks.push(out);chunkLen+=n;}
+  if(!speechSeen&&chunkLen>RATE*0.6){chunks=[];chunkLen=0;}
+  if(speechSeen&&(silentFor>=SILENCE||chunkLen>=RATE*MAXSEC)){const blob=encodeWav(chunks,chunkLen);resetBuf();sendClip(blob,secCtx());}
+}
+async function transcribe(blob){const fd=new FormData();fd.append('audio',blob,'clip.wav');const r=await fetch(STT,{method:'POST',body:fd});const j=await r.json();return (j.text||'').trim();}
+async function sendClip(blob,ctx){
+  $('thinking').textContent='Hearing…';
+  let text='';try{text=await transcribe(blob);}catch(e){$('thinking').textContent='No signal to the transcriber. Use ✎ Edit.';return;}
+  if(!text){$('thinking').textContent='';return;}
+  $('heard').textContent='“'+text+'”';
+  understand(text,ctx);
+}
+function understand(text,ctx){
+  aiQueue=aiQueue.then(async()=>{
+    if(cur&&cur.type===ctx.type&&cur.i===ctx.i)$('thinking').textContent='Understanding…';
+    const target=ctx.type==='room'?job.rooms[ctx.i]:job[ctx.type];
+    const key=ctx.type==='room'?'r'+ctx.i:ctx.type;
+    try{
+      const r=await fetch(AI,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({mode:'extract',section:ctx.type,insurer:job.insurer,state:target,job:jobSummary(),text})});
+      const j=await r.json();
+      if(j&&j.state){applyState(ctx,j.state);job.warn[key]={next_prompt:j.next_prompt,warnings:j.warnings||[]};}
+      else throw new Error('no state');
+    }catch(e){ if(ctx.type==='room'){P.parse(target,text);} job.warn[key]=Object.assign({},job.warn[key],{warnings:['AI not reachable: used basic understanding. Check the details.']}); }
+    target.heard=(target.heard||[]).concat([text]);
+    if(cur&&cur.type===ctx.type&&cur.i===ctx.i){$('thinking').textContent='';drawCap();}
+  });
+}
+function applyState(ctx,s){
+  if(ctx.type==='room'){const r=job.rooms[ctx.i];const keep={heard:r.heard||[]};
+    Object.assign(r,P.emptyRoom(),s,keep);r.damage=s.damage||[];r.removed=(s.removed||[]).map(x=>Object.assign({key:x.label},x));r.equipment=s.equipment||{};}
+  else if(ctx.type==='arrival'){job.arrival=Object.assign(job.arrival,s);job.arrival.lossTypes=s.lossTypes||[];job.arrival.hazards=s.hazards||[];}
+  else{job.next=Object.assign(job.next,s);job.next.visits=s.visits||[];}
+}
+function jobSummary(){return {insurer:job.insurer,arrival:job.arrival,rooms:job.rooms.map(r=>({name:r.name,L:r.L,W:r.W,H:r.H,covering:r.covering,removed:r.removed,equipment:r.equipment})),generalWorks:job.gw,next:job.next};}
 
-$('go').onclick=async()=>{lang=$('lang').value;$('startErr').textContent='';
- try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:'environment'}}});}
- catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e2){$('startErr').textContent='Microphone not available here ('+e2.name+'). On iPhone, allow the microphone for this site in Safari settings, or tell Claude it was blocked.';return;}}
- $('cam').srcObject=stream;
- ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
- const src=ac.createMediaStreamSource(stream);proc=ac.createScriptProcessor(4096,1,1);proc.onaudioprocess=onAudio;src.connect(proc);proc.connect(ac.destination);
- try{await navigator.wakeLock?.request('screen');}catch(_){}
- ['startView'].forEach(id=>$(id).classList.add('hide'));['cam','topbar','panel','shots'].forEach(id=>$(id).classList.remove('hide'));setState('Listening',true);draw();};
-$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Resume':'⏸ Pause';if(paused){if(chunkLen)sendChunk();setState('Paused');}else setState('Listening',true);};
-$('snap').onclick=()=>{const v=$('cam');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.8);photos.push({room:rooms.length,url:d});const im=document.createElement('img');im.src=d;$('shots').prepend(im);while($('shots').children.length>4)$('shots').lastChild.remove();};
-$('done').onclick=async()=>{paused=true;if(chunkLen)await sendChunk();rooms.push(room);$('sumView').classList.remove('hide');showSummary();};
-$('another').onclick=()=>{room=P.emptyRoom();manual={};$('shots').innerHTML='';$('heard').textContent='';$('sumView').classList.add('hide');$('report').classList.add('hide');paused=false;$('pause').textContent='⏸ Pause';setState('Listening',true);draw();};
+/* ---------- ask ---------- */
+const askBtn=$('askBtn');
+function askStart(e){e.preventDefault();if(!stream){openAskTyped();return;}askHeld=true;askBuf=[];askLen=0;askBtn.classList.add('held');askBtn.textContent='🎙 Listening… let go to ask';}
+async function askEnd(e){if(!askHeld)return;e&&e.preventDefault();askHeld=false;askBtn.classList.remove('held');askBtn.textContent='🎤 Hold to ask';
+  if(askLen<RATE*0.4){openAskTyped();return;}
+  const blob=encodeWav(askBuf,askLen);askBuf=[];askLen=0;
+  showAnswer('…','Hearing your question…');
+  let q='';try{q=await transcribe(blob);}catch(_){showAnswer('','No signal. Try again or type the question.');return;}
+  if(!q){showAnswer('','Didn\'t catch that. Hold the button while you talk.');return;}
+  ask(q);}
+askBtn.addEventListener('pointerdown',askStart);askBtn.addEventListener('pointerup',askEnd);askBtn.addEventListener('pointercancel',askEnd);askBtn.addEventListener('pointerleave',e=>{if(askHeld)askEnd(e);});
+function openAskTyped(){sheet(`<h1>Ask</h1><textarea id="askQ" rows="3" placeholder="Type your question"></textarea><div class="row" style="margin-top:8px"><button class="grow" id="askX">Close</button><button class="primary grow" id="askGo">Ask</button></div><div id="askA"></div>`);
+  $('askX').onclick=closeSheet;$('askGo').onclick=()=>{const q=$('askQ').value.trim();if(q)ask(q);};}
+async function ask(q){showAnswer(q,'Thinking…');
+  try{const r=await fetch(AI,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({mode:'ask',insurer:job.insurer,job:jobSummary(),text:q})});const j=await r.json();
+    const a=(j.answer||'No answer came back.').trim();showAnswer(q,a);say(a);}
+  catch(_){showAnswer(q,'Could not reach the assistant. Check signal, or call the office.');}}
+function showAnswer(q,a){sheet(`<h1>Ask</h1>${q?`<p class="muted">You asked: “${esc(q)}”</p>`:''}<div class="answer">${esc(a)}</div><div class="row" style="margin-top:10px"><button class="grow" id="ansSay">🔊 Read out</button><button class="grow" id="ansType">⌨ Type a question</button><button class="primary grow" id="ansX">Close</button></div>`);
+  $('ansX').onclick=()=>{try{speechSynthesis.cancel()}catch(_){};speaking=false;closeSheet();};$('ansSay').onclick=()=>say(a);$('ansType').onclick=openAskTyped;}
+function say(t){try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=job.lang==='en'?'en-AU':job.lang;speaking=true;u.onend=u.onerror=()=>{speaking=false;};speechSynthesis.speak(u);}catch(_){speaking=false;}}
 
-function one(a,b){return b===1?a.replace('devices (AFD)','device (AFD)').replace(/s$/,''):a;}
+/* ---------- manual editors ---------- */
+function sheet(html){$('sheetBox').innerHTML=html;$('sheet').classList.remove('hide');}
+function closeSheet(){$('sheet').classList.add('hide');}
+$('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet();};
+$('edit').onclick=()=>openEditor();
+function numIn(id,v,ph){return `<input id="${id}" inputmode="decimal" value="${esc(v??'')}" placeholder="${ph}">`;}
+function openEditor(){
+  if(cur.type==='room'){const r=secState();
+    sheet(`<h1>Edit room</h1>
+     <div class="muted">Room name</div><input id="e_name" value="${esc(r.name||'')}">
+     <div class="muted" style="margin-top:8px">Size (m): length, width, ceiling height</div><div class="grid3">${numIn('e_L',r.L,'L')}${numIn('e_W',r.W,'W')}${numIn('e_H',r.H,'H')}</div>
+     <div class="muted" style="margin-top:8px">Floor covering</div><select id="e_cov"><option value="">–</option>${COVERINGS.map(c=>`<option ${r.covering&&r.covering.toLowerCase()===c.toLowerCase()?'selected':''}>${c}</option>`).join('')}</select>
+     <div class="muted" style="margin-top:8px">Damage (what's wet or damaged, and where)</div><textarea id="e_dmg" rows="2">${esc((r.damage||[]).join('\n'))}</textarea>
+     <h2>Removed</h2><label class="ck"><input type="checkbox" id="e_none" ${r.nothingRemoved?'checked':''}> Nothing removed</label>
+     <div id="e_rem"></div><button id="e_add" style="width:100%">+ Add removed item</button>
+     <h2>Equipment in this room</h2><label class="ck"><input type="checkbox" id="e_noeq" ${r.noEquipment?'checked':''}> No equipment</label>
+     ${EQUIP.map((q,k)=>`<div class="row" style="margin:3px 0"><span class="grow">${esc(q)}</span><input id="eq${k}" inputmode="numeric" style="width:70px" value="${esc(r.equipment[q]||'')}"></div>`).join('')}
+     <div class="row" style="margin-top:12px"><button class="grow" id="e_x">Cancel</button><button class="go grow" id="e_ok">Save</button></div>`);
+    const rem=(r.removed||[]).map(x=>Object.assign({},x));
+    const drawRem=()=>{$('e_rem').innerHTML=rem.map((x,k)=>`<div class="ritem"><div class="row"><select class="grow" data-k="${k}" data-f="label">${MATERIALS.map(([m])=>`<option ${m===x.label?'selected':''}>${m}</option>`).join('')}${MATERIALS.some(([m])=>m===x.label)?'':`<option selected>${esc(x.label)}</option>`}</select><button data-del="${k}">✕</button></div>
+      <div class="row" style="margin-top:6px"><select class="grow" data-k="${k}" data-f="mode"><option value="all" ${x.mode==='all'?'selected':''}>All walls / whole room</option><option value="half" ${x.mode==='half'?'selected':''}>Half the walls</option><option value="typed" ${x.mode==='typed'?'selected':''}>Type the amount</option></select><input style="width:80px" data-k="${k}" data-f="qty" inputmode="decimal" value="${esc(x.mode==='typed'?x.qty:'')}" placeholder="${esc(x.unit||'')}"></div>
+      ${x.label==='plasterboard'?`<select style="margin-top:6px" data-k="${k}" data-f="height">${HEIGHTS.map(h=>`<option ${h===x.height?'selected':''}>${h}</option>`).join('')}</select>`:''}
+      <select style="margin-top:6px" data-k="${k}" data-f="action"><option ${x.action!=='Remove and store for reinstatement'?'selected':''}>Remove and dispose of</option><option ${x.action==='Remove and store for reinstatement'?'selected':''}>Remove and store for reinstatement</option></select></div>`).join('');
+      document.querySelectorAll('#e_rem [data-f]').forEach(el=>el.onchange=()=>{const x=rem[+el.dataset.k],f=el.dataset.f;x[f]=f==='qty'?(el.value?+el.value:null):el.value;
+        if(f==='label'){const m=MATERIALS.find(([n])=>n===el.value);x.unit=m?m[1]:'each';x.key=el.value;if(el.value!=='plasterboard')x.height=null;else x.height=x.height||'300 mm';drawRem();}
+        if(f==='mode'&&x.mode==='all'&&x.unit==='m²')x.mode='whole';if(f==='qty'&&el.value)x.mode='typed';});
+      document.querySelectorAll('#e_rem [data-del]').forEach(b=>b.onclick=()=>{rem.splice(+b.dataset.del,1);drawRem();});};
+    drawRem();
+    $('e_add').onclick=()=>{rem.push({label:'skirting',key:'skirting',unit:'lm',qty:null,mode:'all',height:null,action:'Remove and dispose of'});drawRem();};
+    $('e_x').onclick=closeSheet;
+    $('e_ok').onclick=()=>{const v=id=>$(id).value.trim();r.name=v('e_name')||null;r.L=v('e_L')?+v('e_L'):null;r.W=v('e_W')?+v('e_W'):null;r.H=v('e_H')?+v('e_H'):null;r.covering=v('e_cov')||null;
+      r.damage=v('e_dmg')?v('e_dmg').split('\n').map(s=>s.trim()).filter(Boolean):[];r.nothingRemoved=$('e_none').checked;r.removed=rem.map(x=>(x.mode==='all'&&x.unit==='m²')?Object.assign(x,{mode:'whole'}):x);
+      r.noEquipment=$('e_noeq').checked;r.equipment={};EQUIP.forEach((q,k)=>{const n=+$('eq'+k).value;if(n>0)r.equipment[q]=n;});closeSheet();drawCap();};
+  } else if(cur.type==='arrival'){const a=job.arrival;
+    sheet(`<h1>Arrival</h1><div class="muted">Type of loss (tick all that apply)</div>
+     ${['Water','Mould','Fire and smoke','Impact','Other'].map(t=>`<label class="ck"><input type="checkbox" class="lt" value="${t}" ${a.lossTypes.includes(t)?'checked':''}> ${t}</label>`).join('')}
+     <div class="muted" style="margin-top:8px">Cause of damage</div><textarea id="a_cause" rows="2">${esc(a.cause||'')}</textarea>
+     <div class="muted" style="margin-top:8px">Building age</div><select id="a_age"><option value="">–</option>${['2004 or newer','1971 to 2003','1970 or older','Unsure'].map(x=>`<option ${a.buildingAge===x?'selected':''}>${x}</option>`).join('')}</select>
+     <div class="muted" style="margin-top:8px">Suspected hazards</div><label class="ck"><input type="checkbox" id="a_none" ${a.noHazards?'checked':''}> None suspected</label>
+     ${['Asbestos','Lead','Mould','Category 3 / sewage'].map(t=>`<label class="ck"><input type="checkbox" class="hz" value="${t}" ${a.hazards.includes(t)?'checked':''}> ${t}</label>`).join('')}
+     <div class="row" style="margin-top:12px"><button class="grow" id="e_x">Cancel</button><button class="go grow" id="e_ok">Save</button></div>`);
+    $('e_x').onclick=closeSheet;
+    $('e_ok').onclick=()=>{a.lossTypes=[...document.querySelectorAll('.lt:checked')].map(x=>x.value);a.cause=$('a_cause').value.trim()||null;a.buildingAge=$('a_age').value||null;a.noHazards=$('a_none').checked;a.hazards=[...document.querySelectorAll('.hz:checked')].map(x=>x.value);closeSheet();drawCap();};
+  } else {const n=job.next;
+    const vs=n.visits.map(x=>Object.assign({},x));
+    sheet(`<h1>Next attendance</h1><label class="ck"><input type="checkbox" id="n_none" ${n.none?'checked':''}> No further attendance needed</label><div id="n_v"></div><button id="n_add" style="width:100%">+ Add a visit</button>
+     <div class="muted" style="margin-top:8px">Re-attend how many days later?</div>${numIn('n_re',n.reattendDays,'days')}
+     <div class="row" style="margin-top:12px"><button class="grow" id="e_x">Cancel</button><button class="go grow" id="e_ok">Save</button></div>`);
+    const drawV=()=>{$('n_v').innerHTML=vs.map((x,k)=>`<div class="ritem"><div class="grid3"><input data-k="${k}" data-f="day" inputmode="numeric" placeholder="Day" value="${esc(x.day??'')}"><input data-k="${k}" data-f="techs" inputmode="numeric" placeholder="Techs" value="${esc(x.techs??'')}"><input data-k="${k}" data-f="hours" inputmode="decimal" placeholder="Hours" value="${esc(x.hours??'')}"></div><textarea data-k="${k}" data-f="works" rows="2" style="margin-top:6px" placeholder="Works, one per line">${esc((x.works||[]).join('\n'))}</textarea><button data-del="${k}" style="margin-top:6px">Remove visit</button></div>`).join('');
+      document.querySelectorAll('#n_v [data-f]').forEach(el=>el.onchange=()=>{const x=vs[+el.dataset.k],f=el.dataset.f;x[f]=f==='works'?el.value.split('\n').map(s=>s.trim()).filter(Boolean):(el.value?+el.value:null);});
+      document.querySelectorAll('#n_v [data-del]').forEach(b=>b.onclick=()=>{vs.splice(+b.dataset.del,1);drawV();});};
+    drawV();$('n_add').onclick=()=>{vs.push({day:vs.length+1,techs:null,hours:null,works:[]});drawV();};
+    $('e_x').onclick=closeSheet;
+    $('e_ok').onclick=()=>{n.none=$('n_none').checked;n.visits=vs;n.reattendDays=$('n_re').value?+$('n_re').value:null;closeSheet();drawCap();};
+  }
+}
+
+/* ---------- photos ---------- */
+$('snap').onclick=()=>{const v=$('cam');if(!v.videoWidth){const f=document.createElement('input');f.type='file';f.accept='image/*';f.capture='environment';f.onchange=()=>{const file=f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{job.photos.push({at:cur.type==='room'?'r'+cur.i:cur.type,url:rd.result});};rd.readAsDataURL(file);};f.click();return;}
+  const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);job.photos.push({at:cur.type==='room'?'r'+cur.i:cur.type,url:c.toDataURL('image/jpeg',.8)});$('thinking').textContent='Photo saved ('+job.photos.filter(p=>p.at===(cur.type==='room'?'r'+cur.i:cur.type)).length+' here)';};
+
+/* ---------- review ---------- */
+function one(a,b){return b===1?a.replace(/s$/,''):a;}
 function fmt(n){return n==null?'?':(+n).toFixed(1);}
-function modeNote(it){return it.mode==='all'?'(all walls)':it.mode==='half'?'(half the walls)':it.mode==='whole'?'(whole room)':it.mode==='unsure'?'<span class="flag">(amount not said – assumed whole room, check)</span>':'(as said)';}
-function showSummary(){$('rooms').innerHTML=rooms.map((r,ri)=>`<div class="card"><table>
- <tr><td>Room</td><td><input data-r="${ri}" data-f="name" value="${esc(r.name||'')}" placeholder="not heard" style="width:100%"></td></tr>
- <tr><td>Size (m)</td><td><div class="row"><input class="num" data-r="${ri}" data-f="L" value="${esc(r.L??'')}" placeholder="L" inputmode="decimal"> × <input class="num" data-r="${ri}" data-f="W" value="${esc(r.W??'')}" placeholder="W" inputmode="decimal"> × <input class="num" data-r="${ri}" data-f="H" value="${esc(r.H??'')}" placeholder="H" inputmode="decimal"></div><div class="muted">${r.L&&r.W?`${P.area(r)} m² · perimeter ${P.perimeter(r)} lm`:''}</div></td></tr>
- <tr><td>Floor</td><td><input data-r="${ri}" data-f="covering" value="${esc(r.covering||'')}" placeholder="not heard" style="width:100%"></td></tr>
- <tr><td>Damage</td><td>${r.damage.length?r.damage.map(d=>'“'+esc(d)+'”').join('<br>'):'<span class="flag">nothing heard</span>'}</td></tr>
- <tr><td>Removed</td><td>${r.nothingRemoved&&!r.removed.length?'Nothing removed':''}${r.removed.map((it,ii)=>`<div class="row" style="margin:3px 0"><input class="num" data-r="${ri}" data-i="${ii}" value="${esc(P.qtyFor(r,it)??'')}" inputmode="decimal"><span>${esc(it.unit)} ${esc(it.label)}${it.height?' cut to '+esc(it.height):''}</span></div><div class="muted">${modeNote(it)}${it.action.includes('store')?' · store for reinstatement':''}</div>`).join('')}${!r.nothingRemoved&&!r.removed.length?'<span class="flag">nothing heard</span>':''}</td></tr>
- <tr><td>Equipment</td><td>${r.noEquipment?'None':(Object.entries(r.equipment).map(([a,b])=>b+' x '+esc(one(a,b))).join('<br>')||'<span class="flag">nothing heard</span>')}</td></tr>
- <tr><td>Photos</td><td class="thumbs">${photos.filter(p=>p.room===ri).map(p=>`<img src="${p.url}" alt="Photo">`).join('')||'<span class="muted">none</span>'}</td></tr>
- <tr><td>Heard</td><td class="muted">${r.heard.map(h=>'“'+esc(h)+'”').join(' ')}</td></tr></table></div>`).join('');
- document.querySelectorAll('#rooms input').forEach(inp=>inp.onchange=()=>{const r=rooms[+inp.dataset.r];if(inp.dataset.i!=null){const it=r.removed[+inp.dataset.i];it.qty=+inp.value;it.mode='typed';}else{const f=inp.dataset.f;r[f]=['L','W','H'].includes(f)?(inp.value?+inp.value:null):inp.value;}showSummary();});}
-$('finish').onclick=()=>{const g=rooms.filter(r=>r.removed.length).map(r=>{const by={};r.removed.forEach(it=>{(by[it.action]=by[it.action]||[]).push(it)});return `<h4>${esc(r.name||'Room')}</h4>`+Object.entries(by).map(([a,l])=>`${esc(a)}:<ul>${l.map(it=>`<li>${fmt(P.qtyFor(r,it))} ${esc(it.unit)} ${esc(it.label)}${it.height?' cut to '+esc(it.height):''}</li>`).join('')}</ul>`).join('');}).join('');
- const eq={};rooms.forEach(r=>Object.entries(r.equipment).forEach(([a,b])=>eq[a]=(eq[a]||0)+b));
- $('report').classList.remove('hide');$('report').innerHTML=`<b>WORKS COMPLETED</b><h4>Invasive works – by room</h4>${g||'<div class="muted">None recorded.</div>'}<h4>Equipment installed</h4><ul>${Object.entries(eq).map(([a,b])=>`<li>${b} x ${esc(one(a,b))}</li>`).join('')||'<li>None</li>'}</ul><h4>Affected rooms</h4><ul>${rooms.map(r=>`<li>${esc(r.name||'Room')} – ${r.L??'?'} m × ${r.W??'?'} m${r.H?', ceiling '+r.H+' m':''} – ${esc(r.covering||'covering not recorded')}</li>`).join('')}</ul>`;
- $('report').scrollIntoView({behavior:'smooth'});};
+$('toReview').onclick=()=>{show('review');drawReview();};
+$('revBack').onclick=()=>{show('hub');drawHub();};
+function drawReview(){
+  const miss=[];const a=arrivalChecks(job.arrival);a.filter(x=>!x[2]).forEach(x=>miss.push('Arrival: '+x[1]));
+  if(!job.rooms.length)miss.push('At least one room');
+  job.rooms.forEach((r,i)=>roomChecks(r).filter(x=>!x[2]).forEach(x=>miss.push((r.name||'Room '+(i+1))+': '+x[1])));
+  if(!job.gw.length)miss.push('General works: tick at least one');
+  if(!nextChecks(job.next)[0][2])miss.push('Next attendance');
+  $('missing').innerHTML=miss.length?`<div class="warn"><b>Still to do before you can submit:</b><br>${miss.map(esc).join('<br>')}</div>`:'<div class="card">Everything required is filled in.</div>';
+  $('submit').disabled=miss.length>0;
+  const A=job.arrival,old=A.buildingAge&&A.buildingAge!=='2004 or newer';
+  const eq=equipTotals();
+  let h=`<h4>LOSS DETAILS</h4><p>Type of loss: ${esc(A.lossTypes.join(', ')||'–')}<br>Cause: ${esc(A.cause||'–')}<br>Building age: ${esc(A.buildingAge||'–')}<br>Hazards identified: ${esc(A.noHazards?'None suspected':(A.hazards.join(', ')||'–'))}</p>`;
+  h+=`<h4>AFFECTED ROOMS</h4><ul>${job.rooms.map(r=>`<li>${esc(r.name||'Room')} – ${r.L??'?'} m × ${r.W??'?'} m${r.H?', ceiling '+r.H+' m':''} – ${esc(r.covering||'–')}${r.damage.length?'<br><span class="muted">'+esc(r.damage.join('; '))+'</span>':''}</li>`).join('')}</ul>`;
+  h+=`<h4>WORKS COMPLETED</h4>${job.gw.length?'<ul>'+job.gw.map(g=>`<li>${esc(g)}</li>`).join('')+'</ul>':''}`;
+  const inv=job.rooms.filter(r=>r.removed.length);
+  if(inv.length){h+='<p><b>Invasive works – by room</b></p>'+inv.map(r=>{const by={};r.removed.forEach(x=>{(by[x.action]=by[x.action]||[]).push(x)});return `<p><b>${esc(r.name||'Room')}</b></p>`+Object.entries(by).map(([ac,l])=>`${esc(ac)}:<ul>${l.map(x=>`<li>${fmt(P.qtyFor(r,x))} ${esc(x.unit)} ${esc(x.label)}${x.height&&x.label==='plasterboard'?' cut to '+esc(x.height):''}</li>`).join('')}</ul>`).join('');}).join('');
+    if(old)h+='<p class="muted">Asbestos: If, during deconstruction works, previously concealed materials are uncovered that may potentially contain asbestos and have not yet been analysed by a laboratory, works in the affected area will cease… (project sheet paragraph)</p>';}
+  h+=`<p><b>Equipment installed</b></p><ul>${Object.entries(eq).map(([k,v])=>`<li>${v} x ${esc(one(k,v))}</li>`).join('')||'<li>None</li>'}</ul>`;
+  h+=`<h4>WORKS TO BE COMPLETED</h4>${job.next.none?'<p>No further attendance required.</p>':job.next.visits.map(v=>`<p>Day ${esc(v.day??'?')}: ${esc(v.techs??'?')} technician(s), approx. ${esc(v.hours??'?')} hours</p><ul>${(v.works||[]).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`).join('')}${job.next.reattendDays?`<p>Re-attend ${esc(job.next.reattendDays)} days later.</p>`:''}`;
+  h+=`<p class="muted">${job.photos.length} photo(s) taken.</p>`;
+  $('reportOut').innerHTML=h;
+}
+$('submit').onclick=()=>{$('subMsg').textContent='Test only: nothing was sent. In the real build this saves the sheet, the PDF and the Simpro costs.';};
+
+/* ---------- start ---------- */
+$('go').onclick=async()=>{
+  job.insurer=$('insurer').value;job.lang=$('lang').value;job.voice=$('voiceOn').checked;$('startErr').textContent='';
+  if(job.voice){
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:'environment'}}});}
+    catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e2){stream=null;$('startErr').textContent='Microphone not available ('+e2.name+'). Carrying on in manual mode.';}}
+    if(stream){$('cam').srcObject=stream;ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();const src=ac.createMediaStreamSource(stream);const proc=ac.createScriptProcessor(4096,1,1);proc.onaudioprocess=onAudio;src.connect(proc);proc.connect(ac.destination);}
+  }
+  try{await navigator.wakeLock?.request('screen');}catch(_){}
+  try{const u=new SpeechSynthesisUtterance('');speechSynthesis.speak(u);}catch(_){}
+  show('hub');drawHub();
+};
 </script>
 </body></html>
